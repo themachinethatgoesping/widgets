@@ -26,7 +26,7 @@ from pyqtgraph.dockarea import Dock, DockArea
 
 from . import pyqtgraph_helpers as pgh
 from .control_spec import (
-    GRID_LAYOUTS,
+    grid_layout_options,
     WCI_MISC_SPECS,
     WCI_RENDER_SPECS,
     WCI_STACK_SPECS,
@@ -201,7 +201,7 @@ class WCIViewerQt(QtWidgets.QMainWindow):
         )
 
         # Grid layout dropdown
-        layout_options = [(label, (r, c)) for r, c, label in GRID_LAYOUTS]
+        layout_options = grid_layout_options(initial_grid)
         layout_spec = DropdownSpec(
             "layout", "Grid:", options=layout_options, value=initial_grid, width="120px",
         )
@@ -302,6 +302,7 @@ class WCIViewerQt(QtWidgets.QMainWindow):
         # -- wire shared observers (after core exists) --
         self.core.wire_observers(
             play_callback=self._toggle_play_qt,
+            layout_callback=self._update_slot_selector_visibility,
         )
 
         self._embedded = embedded
@@ -415,6 +416,34 @@ class WCIViewerQt(QtWidgets.QMainWindow):
             self._play_timer.stop()
 
     # =====================================================================
+    # Slot rows (selector + ping slider + spin), show/hide on grid change
+    # =====================================================================
+
+    def _build_slot_rows(self, parent_layout: QtWidgets.QVBoxLayout) -> None:
+        """Create one show/hide-able row per slot and add it to *parent_layout*.
+
+        All ``MAX_SLOTS`` rows are created and stored in ``self._slot_rows`` so a
+        grid-layout change can show/hide them (instead of only ever showing the
+        rows that existed at build time).
+        """
+        self._slot_rows: List[QtWidgets.QWidget] = []
+        for i in range(WCICore.MAX_SLOTS):
+            row_w = QtWidgets.QWidget()
+            row = QtWidgets.QHBoxLayout(row_w)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.addWidget(self._slot_selectors[i])
+            row.addWidget(self._ping_sliders[i], 1)
+            row.addWidget(self._ping_spins[i])
+            parent_layout.addWidget(row_w)
+            self._slot_rows.append(row_w)
+        self._update_slot_selector_visibility()
+
+    def _update_slot_selector_visibility(self) -> None:
+        n_visible = self.core.grid_rows * self.core.grid_cols
+        for i, row in enumerate(getattr(self, "_slot_rows", [])):
+            row.setVisible(i < n_visible)
+
+    # =====================================================================
     # DockArea layout
     # =====================================================================
 
@@ -441,13 +470,7 @@ class WCIViewerQt(QtWidgets.QMainWindow):
             top_row.addWidget(btn)
         slot_layout.addLayout(top_row)
 
-        n_visible = self.core.grid_rows * self.core.grid_cols
-        for i in range(n_visible):
-            row = QtWidgets.QHBoxLayout()
-            row.addWidget(self._slot_selectors[i])
-            row.addWidget(self._ping_sliders[i], 1)
-            row.addWidget(self._ping_spins[i])
-            slot_layout.addLayout(row)
+        self._build_slot_rows(slot_layout)
 
         ref_row = QtWidgets.QHBoxLayout()
         ref_row.addWidget(self.panel["ref_time"].widget)
@@ -509,13 +532,7 @@ class WCIViewerQt(QtWidgets.QMainWindow):
             top_row.addWidget(btn)
         layout.addLayout(top_row)
 
-        n_visible = self.core.grid_rows * self.core.grid_cols
-        for i in range(n_visible):
-            row = QtWidgets.QHBoxLayout()
-            row.addWidget(self._slot_selectors[i])
-            row.addWidget(self._ping_sliders[i], 1)
-            row.addWidget(self._ping_spins[i])
-            layout.addLayout(row)
+        self._build_slot_rows(layout)
 
         ref_row = QtWidgets.QHBoxLayout()
         for n in ("ref_time", "fix_xy", "unfix_xy"):

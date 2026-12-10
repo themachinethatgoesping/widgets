@@ -8,7 +8,7 @@ widgets.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 
 # ---------------------------------------------------------------------------
@@ -249,12 +249,31 @@ GRID_LAYOUTS: List[Tuple[int, int, str]] = [
     (2, 1, "2×1"),
     (2, 2, "2×2"),
     (2, 3, "2×3"),
-    (2, 1, "2×1"),
     (3, 1, "3×1"),
+    (3, 2, "3×2"),
     (4, 1, "4×1"),
+    (4, 2, "4×2"),
     (5, 1, "5×1"),
     (6, 1, "6×1"),
 ]
+
+
+def grid_layout_options(
+    initial_grid: Optional[Tuple[int, int]] = None,
+) -> List[Tuple[str, Tuple[int, int]]]:
+    """Return ``(label, (rows, cols))`` option tuples for the grid dropdown.
+
+    If *initial_grid* is not already one of the predefined layouts it is
+    appended, so the control can display any programmatically chosen grid
+    (otherwise the dropdown silently falls back to its first option).
+    """
+    options: List[Tuple[str, Tuple[int, int]]] = [
+        (label, (r, c)) for r, c, label in GRID_LAYOUTS
+    ]
+    if initial_grid is not None and initial_grid not in [v for _, v in options]:
+        r, c = initial_grid
+        options.append((f"{r}×{c}", (r, c)))
+    return options
 
 # -- Tab: Render --
 WCI_RENDER_SPECS: List[ControlSpecType] = [

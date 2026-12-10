@@ -18,7 +18,7 @@ from themachinethatgoesping.widgets import TqdmWidget
 
 from . import pyqtgraph_helpers as pgh
 from .control_spec import (
-    GRID_LAYOUTS,
+    grid_layout_options,
     WCI_MISC_SPECS,
     WCI_RENDER_SPECS,
     WCI_STACK_SPECS,
@@ -89,7 +89,7 @@ class WCIViewerJupyter:
         )
 
         # Grid layout dropdown (needs dynamic options)
-        layout_options = [(label, (r, c)) for r, c, label in GRID_LAYOUTS]
+        layout_options = grid_layout_options(initial_grid)
         layout_spec = DropdownSpec(
             "layout", "Grid:", options=layout_options, value=initial_grid, width="120px",
         )
@@ -208,6 +208,8 @@ class WCIViewerJupyter:
             self.core.on_ping_change(slot_idx, change["new"])
 
     def _update_slot_selector_visibility(self) -> None:
+        if not hasattr(self, "_slot_selector_box"):
+            return
         n_visible = self.core.grid_rows * self.core.grid_cols
         controls = []
         for i in range(n_visible):
@@ -231,6 +233,9 @@ class WCIViewerJupyter:
         ]
         slot_box = ipywidgets.VBox(
             slot_controls, layout=ipywidgets.Layout(width="100%"))
+        # Register the box so grid-layout changes refresh slot/ping rows in the
+        # embedded (combined-viewer) case too, not only the standalone layout.
+        self._slot_selector_box = slot_box
         tab_box = pgh.responsive_row([p.widget("layout")] + self._tab_buttons)
         settings_tabs = p.build_tabs(WCI_TAB_LAYOUT)
         settings_tabs.layout.flex = "1 1 380px"

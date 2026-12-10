@@ -47,6 +47,15 @@ _BUTTON_UNICODE_REPLACEMENTS = {
 
 _WHITESPACE_RE = re.compile(r"\s+")
 
+# Buttons rendered icon-only (text dropped) *when* an icon is available — these
+# have a universally recognisable glyph, so the tooltip is enough. Buttons not
+# listed here keep their (short) label next to the icon.
+_ICON_ONLY_BUTTONS = {
+    "btn_nav_left", "btn_nav_right", "btn_nav_up", "btn_nav_down",
+    "btn_refresh_params", "btn_refresh_param_display", "btn_refresh_tracks",
+    "btn_goto_pingline", "btn_update", "btn_measure_clear", "btn_measure_undo",
+}
+
 
 def _ascii_button_text(text: str) -> str:
     result = str(text)
@@ -73,6 +82,17 @@ def _button_icon_for(name: str | None, text: str) -> str:
         "btn_refresh_params": "refresh",
         "btn_refresh_param_display": "refresh",
         "btn_copy_to_all": "share",
+        # -- echogram navigation / map nav & measure toolbars --
+        "btn_update": "refresh",
+        "btn_refresh_tracks": "refresh",
+        "btn_reset": "expand",
+        "btn_zoom_fit": "expand",
+        "btn_zoom_track": "location-arrow",
+        "btn_zoom_wci": "crosshairs",
+        "btn_autoscale_y": "arrows-v",
+        "btn_set_x_interval": "check",
+        "btn_measure_clear": "trash",
+        "btn_measure_undo": "undo",
     }
     if name in name_to_icon:
         return name_to_icon[name]
@@ -101,14 +121,15 @@ def _button_icon_for(name: str | None, text: str) -> str:
 def _set_button_presentation(button: ipywidgets.Button, description: str,
                              name: str | None = None) -> None:
     safe_text = _ascii_button_text(description)
-    if name in {
-        "btn_nav_left", "btn_nav_right", "btn_nav_up", "btn_nav_down",
-        "btn_refresh_params", "btn_refresh_param_display",
-    }:
+    icon = _button_icon_for(name, safe_text)
+
+    # Compact icon-only controls: drop the label only when an icon is actually
+    # available (so a button never ends up blank).
+    if name in _ICON_ONLY_BUTTONS and icon:
         safe_text = ""
 
     button.description = safe_text
-    button.icon = _button_icon_for(name, safe_text)
+    button.icon = icon
 
 
 class JupyterControlHandle(ControlHandle):

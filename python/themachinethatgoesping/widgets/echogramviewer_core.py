@@ -944,6 +944,21 @@ class EchogramCore:
                 slot.colorbar.setLevels((new_vmin, new_vmax))
         self._request_remote_draw()
 
+    def set_colormap(self, cmap: str) -> None:
+        """Change the background colormap at runtime and re-apply it to the slots."""
+        self.cmap_name = cmap
+        self._colormap = pgh.resolve_colormap(cmap)
+        for slot in self.slots:
+            layers = getattr(slot, "image_layers", None) or {}
+            bg_img = layers.get("background")
+            if bg_img is not None and hasattr(bg_img, "setColorMap"):
+                bg_img.setColorMap(self._colormap)
+            if (slot.colorbar is not None
+                    and getattr(slot, "active_colorbar_layer", "background") == "background"
+                    and hasattr(slot.colorbar, "setColorMap")):
+                slot.colorbar.setColorMap(self._colormap)
+        self._request_remote_draw()
+
     def on_colorbar_layer_change(self, new_layer: str) -> None:
         if not self._suppress_colorbar_preference_update:
             self._preferred_colorbar_layer = str(new_layer)

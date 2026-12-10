@@ -261,6 +261,15 @@ _BUTTON_UNICODE_REPLACEMENTS = {
 
 _WHITESPACE_RE = re.compile(r"\s+")
 
+# Buttons rendered icon-only (text dropped) *when* an icon is available — these
+# have a universally recognisable glyph, so the tooltip is enough. Buttons not
+# listed here keep their (short) label next to the icon.
+_ICON_ONLY_BUTTONS = {
+    "btn_nav_left", "btn_nav_right", "btn_nav_up", "btn_nav_down",
+    "btn_refresh_params", "btn_refresh_param_display", "btn_refresh_tracks",
+    "btn_goto_pingline", "btn_update", "btn_measure_clear", "btn_measure_undo",
+}
+
 
 def _ascii_button_text(text: str) -> str:
     """Convert button text to ASCII-safe text with graceful replacements."""
@@ -293,6 +302,15 @@ def _button_icon_for(name: str | None, text: str) -> QtWidgets.QStyle.StandardPi
         "btn_nav_down": QtWidgets.QStyle.StandardPixmap.SP_ArrowDown,
         "btn_goto_pingline": QtWidgets.QStyle.StandardPixmap.SP_ArrowRight,
         "btn_refresh_params": QtWidgets.QStyle.StandardPixmap.SP_BrowserReload,
+        "btn_refresh_param_display": QtWidgets.QStyle.StandardPixmap.SP_BrowserReload,
+        # -- echogram navigation / map nav & measure toolbars --
+        "btn_update": QtWidgets.QStyle.StandardPixmap.SP_BrowserReload,
+        "btn_refresh_tracks": QtWidgets.QStyle.StandardPixmap.SP_BrowserReload,
+        "btn_reset": QtWidgets.QStyle.StandardPixmap.SP_TitleBarMaxButton,
+        "btn_zoom_fit": QtWidgets.QStyle.StandardPixmap.SP_TitleBarMaxButton,
+        "btn_set_x_interval": QtWidgets.QStyle.StandardPixmap.SP_DialogApplyButton,
+        "btn_measure_clear": QtWidgets.QStyle.StandardPixmap.SP_DialogDiscardButton,
+        "btn_measure_undo": QtWidgets.QStyle.StandardPixmap.SP_ArrowBack,
     }
     if name in name_to_icon:
         return name_to_icon[name]
@@ -322,17 +340,15 @@ def _set_button_presentation(button: QtWidgets.QPushButton, description: str,
                              name: str | None = None) -> None:
     """Apply ASCII-safe text + style icon so controls stay nice and robust."""
     safe_text = _ascii_button_text(description)
+    icon_kind = _button_icon_for(name, safe_text)
 
-    # Compact arrow-only nav controls: keep icon-only for a clean look.
-    if name in {
-        "btn_nav_left", "btn_nav_right", "btn_nav_up", "btn_nav_down",
-        "btn_refresh_params",
-    }:
+    # Compact icon-only controls: drop the label only when an icon is actually
+    # available (so a button never ends up blank in a backend lacking the icon).
+    if name in _ICON_ONLY_BUTTONS and icon_kind is not None:
         safe_text = ""
 
     button.setText(safe_text)
 
-    icon_kind = _button_icon_for(name, safe_text)
     if icon_kind is None:
         button.setIcon(QtGui.QIcon())
     else:

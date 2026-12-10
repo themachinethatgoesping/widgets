@@ -22,7 +22,7 @@ from themachinethatgoesping.widgets import TqdmWidget
 
 from . import pyqtgraph_helpers as pgh
 from .control_spec import (
-    GRID_LAYOUTS,
+    grid_layout_options,
     ECHO_RENDER_SPECS,
     ECHO_NAV_SPECS,
     ECHO_MISC_SPECS,
@@ -89,7 +89,7 @@ class EchogramViewerJupyter:
         )
 
         # Grid layout dropdown (needs dynamic options)
-        layout_options = [(label, (r, c)) for r, c, label in GRID_LAYOUTS]
+        layout_options = grid_layout_options(initial_grid)
         layout_spec = DropdownSpec(
             "layout", "Grid:", options=layout_options, value=initial_grid, width="120px",
         )
@@ -403,6 +403,9 @@ class EchogramViewerJupyter:
                               self._slot_interactive_checks[i]])
              for i in range(n_visible)]
         )
+        # Register the box so grid-layout changes refresh slot rows in the
+        # embedded (combined-viewer) case too, not only the standalone layout.
+        self._slot_selector_box = slot_box
         tab_box = pgh.responsive_row(self._tab_buttons)
 
         controls_row = pgh.responsive_row([

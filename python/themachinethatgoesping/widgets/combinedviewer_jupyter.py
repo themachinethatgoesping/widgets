@@ -33,7 +33,7 @@ from typing import Any
 import ipywidgets
 from IPython.display import display
 
-from .combinedviewer_core import CombinedViewerCore, ViewerEntry
+from .combinedviewer_core import CombinedViewerCore, ViewerEntry, SHARED_COLORMAPS
 
 
 class CombinedViewerJupyter:
@@ -43,6 +43,24 @@ class CombinedViewerJupyter:
         self._core = CombinedViewerCore()
         self._graphics_widgets: list[ipywidgets.Widget] = []
         self._tab = ipywidgets.Tab()
+
+        # -- shared render controls (drive all viewers; each keeps its own) --
+        self._syncing_shared = False
+        self._sh_vmin = ipywidgets.FloatSlider(
+            description="vmin", min=-150, max=100, step=0.5, value=-90,
+            layout=ipywidgets.Layout(width="230px"))
+        self._sh_vmax = ipywidgets.FloatSlider(
+            description="vmax", min=-150, max=100, step=0.5, value=-25,
+            layout=ipywidgets.Layout(width="230px"))
+        self._sh_cmap = ipywidgets.Dropdown(
+            description="Cmap", options=SHARED_COLORMAPS, value="YlGnBu_r",
+            layout=ipywidgets.Layout(width="180px"))
+        self._sh_cross = ipywidgets.Checkbox(
+            description="Crosshair", value=True, indent=False)
+        self._sh_vmin.observe(lambda ch: self._apply_shared("vmin", ch["new"]), names="value")
+        self._sh_vmax.observe(lambda ch: self._apply_shared("vmax", ch["new"]), names="value")
+        self._sh_cmap.observe(lambda ch: self._apply_shared("colormap", ch["new"]), names="value")
+        self._sh_cross.observe(lambda ch: self._apply_shared("crosshair", ch["new"]), names="value")
 
     # ------------------------------------------------------------------
     # Public API
@@ -88,7 +106,30 @@ class CombinedViewerJupyter:
         for i, t in enumerate(titles):
             self._tab.set_title(i, t)
 
+        self._refresh_shared_render_defaults()
+
         return entry
+
+    def _apply_shared(self, key: str, value: Any) -> None:
+        """Propagate a shared render control change to all viewers."""
+        if self._syncing_shared:
+            return
+        self._core.apply_render(**{key: value})
+
+    def _refresh_shared_render_defaults(self) -> None:
+        """Sync the shared render controls to the registered viewers' values
+        (without re-propagating)."""
+        d = self._core.render_defaults()
+        self._syncing_shared = True
+        try:
+            self._sh_vmin.value = max(self._sh_vmin.min, min(self._sh_vmin.max, d["vmin"]))
+            self._sh_vmax.value = max(self._sh_vmax.min, min(self._sh_vmax.max, d["vmax"]))
+            if d["colormap"] not in self._sh_cmap.options:
+                self._sh_cmap.options = list(self._sh_cmap.options) + [d["colormap"]]
+            self._sh_cmap.value = d["colormap"]
+            self._sh_cross.value = d["crosshair"]
+        finally:
+            self._syncing_shared = False
 
     def remove(self, entry: ViewerEntry) -> None:
         """Remove a viewer from the combined widget."""
@@ -112,6 +153,11 @@ class CombinedViewerJupyter:
 
     def show(self) -> None:
         """Display the combined viewer widget."""
+        self._refresh_shared_render_defaults()
         graphics_row = ipywidgets.HBox(self._graphics_widgets)
-        layout = ipywidgets.VBox([graphics_row, self._tab])
+        shared_row = ipywidgets.HBox(
+            [self._sh_vmin, self._sh_vmax, self._sh_cmap, self._sh_cross],
+            layout=ipywidgets.Layout(flex_flow="row wrap"),
+        )
+        layout = ipywidgets.VBox([graphics_row, shared_row, self._tab])
         display(layout)

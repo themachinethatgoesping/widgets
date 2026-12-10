@@ -609,6 +609,15 @@ class WCICore:
                     slot.colorbar.blockSignals(False)
         self._request_remote_draw()
 
+    def set_colormap(self, cmap: str) -> None:
+        """Change the colormap at runtime and re-apply it to every slot."""
+        self.cmap_name = cmap
+        self._colormap = pgh.resolve_colormap(cmap)
+        for slot in self.slots:
+            if slot.colorbar is not None and hasattr(slot.colorbar, "setColorMap"):
+                slot.colorbar.setColorMap(self._colormap)
+        self._request_remote_draw()
+
     def on_global_param_change(self) -> None:
         self._sync_builder_args()
         self._update_all_visible()

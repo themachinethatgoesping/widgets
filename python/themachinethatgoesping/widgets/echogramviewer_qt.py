@@ -23,7 +23,7 @@ from pyqtgraph.dockarea import Dock, DockArea
 
 from . import pyqtgraph_helpers as pgh
 from .control_spec import (
-    GRID_LAYOUTS,
+    grid_layout_options,
     ECHO_RENDER_SPECS,
     ECHO_NAV_SPECS,
     ECHO_MISC_SPECS,
@@ -90,7 +90,7 @@ class EchogramViewerQt(QtWidgets.QMainWindow):
         )
 
         # Grid layout dropdown
-        layout_options = [(label, (r, c)) for r, c, label in GRID_LAYOUTS]
+        layout_options = grid_layout_options(initial_grid)
         layout_spec = DropdownSpec(
             "layout", "Grid:", options=layout_options, value=initial_grid, width="120px",
         )

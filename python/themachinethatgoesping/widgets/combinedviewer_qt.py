@@ -39,7 +39,7 @@ from pyqtgraph.Qt import QtCore, QtWidgets
 from pyqtgraph.dockarea import Dock, DockArea
 
 from . import pyqtgraph_helpers as pgh
-from .combinedviewer_core import CombinedViewerCore, ViewerEntry
+from .combinedviewer_core import CombinedViewerCore, ViewerEntry, SHARED_COLORMAPS
 
 
 class _FlowLayout(QtWidgets.QLayout):
@@ -183,8 +183,63 @@ class CombinedViewerQt(QtWidgets.QMainWindow):
         grp_lay.addWidget(self._cb_sync_depth)
 
         layout.addWidget(grp)
+
+        # --- Shared render (drives all viewers; each keeps its own controls) ---
+        grp_r = QtWidgets.QGroupBox("Render (all viewers)")
+        form = QtWidgets.QFormLayout(grp_r)
+
+        self._sh_vmin = QtWidgets.QDoubleSpinBox()
+        self._sh_vmin.setRange(-200.0, 200.0)
+        self._sh_vmin.setDecimals(1)
+        self._sh_vmin.setValue(-90.0)
+        self._sh_vmin.valueChanged.connect(
+            lambda v: self._core.apply_render(vmin=float(v)))
+
+        self._sh_vmax = QtWidgets.QDoubleSpinBox()
+        self._sh_vmax.setRange(-200.0, 200.0)
+        self._sh_vmax.setDecimals(1)
+        self._sh_vmax.setValue(-25.0)
+        self._sh_vmax.valueChanged.connect(
+            lambda v: self._core.apply_render(vmax=float(v)))
+
+        self._sh_cmap = QtWidgets.QComboBox()
+        self._sh_cmap.addItems(SHARED_COLORMAPS)
+        self._sh_cmap.currentTextChanged.connect(
+            lambda t: self._core.apply_render(colormap=str(t)))
+
+        self._sh_cross = QtWidgets.QCheckBox("Show crosshair")
+        self._sh_cross.setChecked(True)
+        self._sh_cross.toggled.connect(
+            lambda b: self._core.apply_render(crosshair=bool(b)))
+
+        form.addRow("vmin", self._sh_vmin)
+        form.addRow("vmax", self._sh_vmax)
+        form.addRow("Colormap", self._sh_cmap)
+        form.addRow(self._sh_cross)
+        layout.addWidget(grp_r)
+
         layout.addStretch()
         return widget
+
+    def _refresh_shared_render_defaults(self) -> None:
+        """Sync the shared render controls to the registered viewers' values
+        (without re-propagating)."""
+        d = self._core.render_defaults()
+        for w, setter, val in (
+            (self._sh_vmin, "setValue", d["vmin"]),
+            (self._sh_vmax, "setValue", d["vmax"]),
+            (self._sh_cross, "setChecked", d["crosshair"]),
+        ):
+            w.blockSignals(True)
+            getattr(w, setter)(val)
+            w.blockSignals(False)
+        self._sh_cmap.blockSignals(True)
+        idx = self._sh_cmap.findText(d["colormap"])
+        if idx < 0:
+            self._sh_cmap.addItem(d["colormap"])
+            idx = self._sh_cmap.findText(d["colormap"])
+        self._sh_cmap.setCurrentIndex(idx)
+        self._sh_cmap.blockSignals(False)
 
     def _on_depth_sync_toggled(self, enabled: bool) -> None:
         """Enable / disable depth crosshair sync on all connected echogram viewers."""
@@ -258,6 +313,9 @@ class CombinedViewerQt(QtWidgets.QMainWindow):
         core = getattr(viewer, "core", None)
         if core is not None and hasattr(core, "_combined_grab_widget"):
             core._combined_grab_widget = self._dock_area
+
+        # Sync the shared render controls to the (now registered) viewers
+        self._refresh_shared_render_defaults()
 
         return entry
 
